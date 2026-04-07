@@ -1,0 +1,1158 @@
+﻿================================================================================
+FICHIER: ApplicationController.php
+================================================================================
+<?php
+
+namespace App\Http\Controllers\API;
+
+use App\Http\Controllers\Controller;
+use App\Models\Application;
+use App\Models\JobOffer;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
+
+class ApplicationController extends Controller
+{
+    // Candidat: Mes candidatures
+    public function myApplications()
+    {
+        $applications = Application::where('user_id', Auth::id())
+            ->with('jobOffer.recruiter.recruiterProfile')
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        // Formater pour correspondre au frontend
+        $formatted = $applications->map(function ($app) {
+            return [
+                'id' => $app->id,
+                'job_id' => $app->job_offer_id,
+                'job_title' => $app->jobOffer->title,
+                'company_name' => $app->jobOffer->recruiter->recruiterProfile->organization ?? $app->jobOffer->recruiter->name,
+                'location' => $app->jobOffer->location,
+                'applied_at' => $app->created_at,
+                'status' => $app->status,
+                'rejection_reason' => $app->rejection_reason,
+            ];
+        });
+
+        return response()->json($formatted);
+    }
+
+    // Recruteur: Candidatures reÃ§ues
+    public function receivedApplications()
+    {
+        $applications = Application::whereHas('jobOffer', function ($query) {
+            $query->where('recruiter_id', Auth::id());
+        })
+            ->with(['jobOffer', 'user.candidateProfile'])
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        // Formater pour correspondre au frontend
+        $formatted = $applications->map(function ($app) {
+            return [
+                'id' => $app->id,
+                'job_id' => $app->job_offer_id,
+                'job_title' => $app->jobOffer->title,
+                'candidate_id' => $app->user_id,
+                'candidate_name' => $app->user->candidateProfile->first_name . ' ' . $app->user->candidateProfile->last_name,
+                'candidate_email' => $app->user->email,
+                'candidate_phone' => $app->user->phone,
+                'candidate_location' => $app->user->candidateProfile->location,
+                'cv_url' => $app->cv_path ? asset('storage/' . $app->cv_path) : null,
+                'cover_letter' => $app->cover_letter,
+                'status' => $app->status,
+                'applied_at' => $app->created_at,
+                'skills' => explode(',', $app->user->candidateProfile->skills ?? ''),
+            ];
+        });
+
+        return response()->json($formatted);
+    }
+
+    // Recruteur: Modifier statut candidature
+    public function updateStatus(Request $request, $id)
+    {
+        $application = Application::whereHas('jobOffer', function ($query) {
+            $query->where('recruiter_id', Auth::id());
+        })->findOrFail($id);
+
+        $validator = Validator::make($request->all(), [
+            'status' => 'required|in:pending,reviewed,accepted,rejected',
+            'rejection_reason' => 'required_if:status,rejected|nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $application->update([
+            'status' => $request->status,
+            'rejection_reason' => $request->status === 'rejected' ? $request->rejection_reason : null,
+        ]);
+
+        return response()->json($application);
+    }
+}
+
+
+================================================================================
+FICHIER: AuthController.php
+================================================================================
+<?php
+
+namespace App\Http\Controllers\API;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Models\CandidateProfile;
+use App\Models\RecruiterProfile;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
+use Laravel\Sanctum\HasApiTokens;
+
+class AuthController extends Controller
+{
+    // Inscription candidat
+    public function registerCandidate(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'email' => 'required|email|unique:users',
+            'password' => 'required|min:6',
+            'first_name' => 'required|string',
+            'last_name' => 'required|string',
+            'age' => 'required|integer|min:16|max:100',
+            'location' => 'required|string',
+            'phone' => 'nullable|string', // AjoutÃ©
+            'job_target' => 'required|string',
+            'skills' => 'required|string',
+            'experiences' => 'required|string',
+            'educations' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $user = User::create([
+            'name' => $request->first_name . ' ' . $request->last_name,
+            'email' => $request->email,
+            'phone' => $request->phone, // AjoutÃ©
+            'password' => Hash::make($request->password),
+            'role' => 'candidate',
+        ]);
+
+        CandidateProfile::create([
+            'user_id' => $user->id,
+            'first_name' => $request->first_name,
+            'last_name' => $request->last_name,
+            'age' => $request->age,
+            'location' => $request->location,
+            'job_target' => $request->job_target,
+            'skills' => $request->skills,
+            'experiences' => $request->experiences,
+            'educations' => $request->educations,
+        ]);
+
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return response()->json([
+            'user' => $user,
+            'profile' => $user->candidateProfile,
+            'token' => $token,
+            'role' => 'candidate'
+        ], 201);
+    }
+
+    // Inscription recruteur
+    public function registerRecruiter(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'email' => 'required|email|unique:users',
+            'password' => 'required|min:6',
+            'organization' => 'required|string',
+            'sector' => 'required|string',
+            'phone' => 'required|string',
+            'address' => 'required|string',
+            'website' => 'nullable|url',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $user = User::create([
+            'name' => $request->organization,
+            'email' => $request->email,
+            'phone' => $request->phone, // AjoutÃ©
+            'password' => Hash::make($request->password),
+            'role' => 'recruiter',
+        ]);
+
+        RecruiterProfile::create([
+            'user_id' => $user->id,
+            'organization' => $request->organization,
+            'sector' => $request->sector,
+            'phone' => $request->phone,
+            'address' => $request->address,
+            'website' => $request->website,
+        ]);
+
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return response()->json([
+            'user' => $user,
+            'profile' => $user->recruiterProfile,
+            'token' => $token,
+            'role' => 'recruiter'
+        ], 201);
+    }
+
+    // Connexion
+    public function login(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'email' => 'required|email',
+            'password' => 'required',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $user = User::where('email', $request->email)->first();
+
+        if (!$user || !Hash::check($request->password, $user->password)) {
+            return response()->json(['message' => 'Email ou mot de passe incorrect'], 401);
+        }
+
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        $profile = null;
+        if ($user->role === 'candidate') {
+            $profile = $user->candidateProfile;
+        } elseif ($user->role === 'recruiter') {
+            $profile = $user->recruiterProfile;
+        }
+
+        return response()->json([
+            'user' => $user,
+            'profile' => $profile,
+            'token' => $token,
+            'role' => $user->role
+        ]);
+    }
+
+    // DÃ©connexion
+    public function logout(Request $request)
+    {
+        $request->user()->currentAccessToken()->delete();
+        return response()->json(['message' => 'DÃ©connectÃ© avec succÃ¨s']);
+    }
+
+    // RÃ©cupÃ©rer l'utilisateur connectÃ©
+    public function me(Request $request)
+    {
+        $user = $request->user();
+
+        $profile = null;
+        if ($user->role === 'candidate') {
+            $profile = $user->candidateProfile;
+        } elseif ($user->role === 'recruiter') {
+            $profile = $user->recruiterProfile;
+        }
+
+        return response()->json([
+            'user' => $user,
+            'profile' => $profile,
+            'role' => $user->role
+        ]);
+    }
+}
+
+
+================================================================================
+FICHIER: CandidateProfileController.php
+================================================================================
+<?php
+
+namespace App\Http\Controllers\API;
+
+use App\Http\Controllers\Controller;
+use App\Models\CandidateProfile;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Storage;
+
+class CandidateProfileController extends Controller
+{
+    // Liste des candidats (annuaire)
+    public function index(Request $request)
+    {
+        $query = CandidateProfile::query();
+
+        if ($request->has('keyword')) {
+            $query->where(function ($q) use ($request) {
+                $q->where('first_name', 'like', '%' . $request->keyword . '%')
+                    ->orWhere('last_name', 'like', '%' . $request->keyword . '%')
+                    ->orWhere('job_target', 'like', '%' . $request->keyword . '%')
+                    ->orWhere('skills', 'like', '%' . $request->keyword . '%');
+            });
+        }
+
+        if ($request->has('location')) {
+            $query->where('location', $request->location);
+        }
+
+        if ($request->has('job_target')) {
+            $query->where('job_target', $request->job_target);
+        }
+
+        if ($request->has('experience_level')) {
+            $query->where('experience_level', $request->experience_level);
+        }
+
+        $profiles = $query->latest()->get();
+
+        // Ajouter le tÃ©lÃ©phone depuis la table users
+        foreach ($profiles as $profile) {
+            $profile->phone = $profile->user?->phone;
+        }
+
+        return response()->json($profiles);
+    }
+
+    // DÃ©tail d'un candidat
+    public function show($id)
+    {
+        $profile = CandidateProfile::with('user')->findOrFail($id);
+
+        // Ajouter le tÃ©lÃ©phone depuis la table users
+        $profile->phone = $profile->user?->phone;
+
+        return response()->json($profile);
+    }
+
+    // Mon profil candidat
+    public function myProfile(Request $request)
+    {
+        $profile = CandidateProfile::where('user_id', $request->user()->id)->firstOrFail();
+        $user = $request->user();
+
+        // Ajouter les informations de l'utilisateur
+        $profile->phone = $user->phone;
+        $profile->email = $user->email;
+
+        return response()->json($profile);
+    }
+
+    // Mettre Ã  jour mon profil
+    public function update(Request $request)
+    {
+        $profile = CandidateProfile::where('user_id', $request->user()->id)->firstOrFail();
+        $user = $request->user();
+
+        $validator = Validator::make($request->all(), [
+            'first_name' => 'sometimes|string|max:255',
+            'last_name' => 'sometimes|string|max:255',
+            'age' => 'sometimes|integer|min:16|max:100',
+            'gender' => 'sometimes|string|in:male,female',
+            'location' => 'sometimes|string|max:255',
+            'address' => 'sometimes|string',
+            'phone' => 'sometimes|string',
+            'job_target' => 'sometimes|string|max:255',
+            'skills' => 'sometimes|string',
+            'experiences' => 'sometimes|string',
+            'educations' => 'sometimes|string',
+            'certifications' => 'sometimes|string',
+            'languages' => 'sometimes|string',
+            'experience_level' => 'sometimes|string',
+            'portfolio' => 'nullable|url',
+            'linkedin' => 'nullable|url',
+            'github' => 'nullable|url',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        // Mettre Ã  jour le profil candidat
+        $profile->update($request->only([
+            'first_name',
+            'last_name',
+            'age',
+            'gender',
+            'location',
+            'address',
+            'job_target',
+            'skills',
+            'experiences',
+            'educations',
+            'certifications',
+            'languages',
+            'experience_level',
+            'portfolio',
+            'linkedin',
+            'github'
+        ]));
+
+        // Mettre Ã  jour le nom de l'utilisateur dans la table users
+        if ($request->has('first_name') || $request->has('last_name')) {
+            $firstName = $request->first_name ?? $profile->first_name;
+            $lastName = $request->last_name ?? $profile->last_name;
+            $user->name = $firstName . ' ' . $lastName;
+            $user->save();
+        }
+
+        // Mettre Ã  jour le tÃ©lÃ©phone dans la table users
+        if ($request->has('phone')) {
+            $user->phone = $request->phone;
+            $user->save();
+        }
+
+        // Retourner le profil mis Ã  jour avec le tÃ©lÃ©phone
+        $profile->phone = $user->phone;
+        $profile->email = $user->email;
+
+        return response()->json($profile);
+    }
+
+    // Upload de la photo de profil
+    public function uploadPhoto(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'photo' => 'required|file|mimes:jpeg,jpg,png,gif,webp,bmp|max:2048',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $profile = CandidateProfile::where('user_id', $request->user()->id)->firstOrFail();
+
+        // Supprimer l'ancienne photo si elle existe
+        if ($profile->photo_path && Storage::disk('public')->exists($profile->photo_path)) {
+            Storage::disk('public')->delete($profile->photo_path);
+        }
+
+        // Upload de la nouvelle photo
+        $path = $request->file('photo')->store('candidate-photos', 'public');
+        $profile->update(['photo_path' => $path]);
+
+        return response()->json([
+            'message' => 'Photo mise Ã  jour avec succÃ¨s',
+            'photo_path' => Storage::url($path)
+        ]);
+    }
+
+    // Upload du CV (format PDF uniquement)
+    public function uploadCV(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'cv' => 'required|file|mimes:pdf|max:5120', // 5MB max, uniquement PDF
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $profile = CandidateProfile::where('user_id', $request->user()->id)->firstOrFail();
+
+        // Supprimer l'ancien CV s'il existe
+        if ($profile->cv_path && Storage::disk('public')->exists($profile->cv_path)) {
+            Storage::disk('public')->delete($profile->cv_path);
+        }
+
+        // Upload du nouveau CV
+        $path = $request->file('cv')->store('candidate-cvs', 'public');
+        $profile->update(['cv_path' => $path]);
+
+        return response()->json([
+            'message' => 'CV mis Ã  jour avec succÃ¨s',
+            'cv_path' => Storage::url($path),
+            'cv_filename' => $request->file('cv')->getClientOriginalName()
+        ]);
+    }
+
+    // TÃ©lÃ©charger le CV (obtenir l'URL)
+    public function downloadCV(Request $request)
+    {
+        $profile = CandidateProfile::where('user_id', $request->user()->id)->firstOrFail();
+
+        if (!$profile->cv_path || !Storage::disk('public')->exists($profile->cv_path)) {
+            return response()->json(['message' => 'Aucun CV trouvÃ©'], 404);
+        }
+
+        return response()->json([
+            'cv_url' => Storage::url($profile->cv_path),
+            'cv_exists' => true
+        ]);
+    }
+
+    // Supprimer le CV
+    public function deleteCV(Request $request)
+    {
+        $profile = CandidateProfile::where('user_id', $request->user()->id)->firstOrFail();
+
+        if ($profile->cv_path && Storage::disk('public')->exists($profile->cv_path)) {
+            Storage::disk('public')->delete($profile->cv_path);
+            $profile->update(['cv_path' => null]);
+        }
+
+        return response()->json(['message' => 'CV supprimÃ© avec succÃ¨s']);
+    }
+}
+
+
+================================================================================
+FICHIER: ContactController.php
+================================================================================
+<?php
+
+namespace App\Http\Controllers\API;
+
+use App\Http\Controllers\Controller;
+use App\Models\ContactMessage;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+
+class ContactController extends Controller
+{
+    // Envoyer un message de contact
+    public function send(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string',
+            'email' => 'required|email',
+            'message' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $contact = ContactMessage::create([
+            'name' => $request->name,
+            'email' => $request->email,
+            'message' => $request->message,
+        ]);
+
+        return response()->json(['message' => 'Message envoyÃ© avec succÃ¨s'], 201);
+    }
+
+    // Liste des messages (admin uniquement)
+    public function index(Request $request)
+    {
+        if ($request->user()->role !== 'admin') {
+            return response()->json(['message' => 'Non autorisÃ©'], 403);
+        }
+
+        $messages = ContactMessage::latest()->get();
+        return response()->json($messages);
+    }
+}
+
+
+================================================================================
+FICHIER: EventController.php
+================================================================================
+<?php
+
+namespace App\Http\Controllers\API;
+
+use App\Http\Controllers\Controller;
+use App\Models\Event;
+use App\Models\EventRegistration;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+
+class EventController extends Controller
+{
+    // Liste des Ã©vÃ©nements
+    public function index(Request $request)
+    {
+        $query = Event::latest();
+
+        if ($request->has('type')) {
+            $query->where('type', $request->type);
+        }
+
+        $events = $query->get();
+        return response()->json($events);
+    }
+
+    // DÃ©tail d'un Ã©vÃ©nement
+    public function show($id)
+    {
+        $event = Event::with('registrations')->findOrFail($id);
+        return response()->json($event);
+    }
+
+    // CrÃ©er un Ã©vÃ©nement (admin uniquement)
+    public function store(Request $request)
+    {
+        if ($request->user()->role !== 'admin') {
+            return response()->json(['message' => 'Non autorisÃ©'], 403);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'title' => 'required|string',
+            'description' => 'required|string',
+            'location' => 'required|string',
+            'date' => 'required|date',
+            'time' => 'required|string',
+            'type' => 'required|in:salon,formation,atelier,forum',
+            'organizer' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $event = Event::create([
+            'title' => $request->title,
+            'description' => $request->description,
+            'location' => $request->location,
+            'date' => $request->date,
+            'time' => $request->time,
+            'type' => $request->type,
+            'organizer' => $request->organizer,
+            'created_by' => $request->user()->id,
+        ]);
+
+        return response()->json($event, 201);
+    }
+
+    // Modifier un Ã©vÃ©nement (admin uniquement)
+    public function update(Request $request, $id)
+    {
+        if ($request->user()->role !== 'admin') {
+            return response()->json(['message' => 'Non autorisÃ©'], 403);
+        }
+
+        $event = Event::findOrFail($id);
+
+        $event->update($request->all());
+
+        return response()->json($event);
+    }
+
+    // Supprimer un Ã©vÃ©nement (admin uniquement)
+    public function destroy(Request $request, $id)
+    {
+        if ($request->user()->role !== 'admin') {
+            return response()->json(['message' => 'Non autorisÃ©'], 403);
+        }
+
+        $event = Event::findOrFail($id);
+        $event->delete();
+
+        return response()->json(['message' => 'Ã‰vÃ©nement supprimÃ© avec succÃ¨s']);
+    }
+
+    // Inscription Ã  un Ã©vÃ©nement (public)
+    public function register(Request $request, $id)
+    {
+        $event = Event::findOrFail($id);
+
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string',
+            'email' => 'required|email',
+            'phone' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $registration = EventRegistration::create([
+            'event_id' => $event->id,
+            'name' => $request->name,
+            'email' => $request->email,
+            'phone' => $request->phone,
+        ]);
+
+        return response()->json(['message' => 'Inscription rÃ©ussie', 'registration' => $registration], 201);
+    }
+}
+
+
+================================================================================
+FICHIER: JobOfferController.php
+================================================================================
+<?php
+
+namespace App\Http\Controllers\API;
+
+use App\Http\Controllers\Controller;
+use App\Models\JobOffer;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+
+class JobOfferController extends Controller
+{
+    // Liste de toutes les offres (uniquement les actives)
+    public function index(Request $request)
+    {
+        $query = JobOffer::where('status', 'active')->with('recruiter.recruiterProfile');
+
+        // Filtres
+        if ($request->has('keyword')) {
+            $query->where(function ($q) use ($request) {
+                $q->where('title', 'like', '%' . $request->keyword . '%')
+                    ->orWhere('description', 'like', '%' . $request->keyword . '%')
+                    ->orWhere('tags', 'like', '%' . $request->keyword . '%');
+            });
+        }
+
+        if ($request->has('location')) {
+            $query->where('location', $request->location);
+        }
+
+        if ($request->has('contract_type')) {
+            $query->where('contract_type', $request->contract_type);
+        }
+
+        if ($request->has('sector')) {
+            $query->where('sector', $request->sector);
+        }
+
+        if ($request->has('profession')) {
+            $query->where('profession', $request->profession);
+        }
+
+        if ($request->has('experience_level')) {
+            $query->where('experience_level', $request->experience_level);
+        }
+
+        if ($request->has('is_remote')) {
+            $query->where('is_remote', $request->is_remote);
+        }
+
+        $jobs = $query->latest()->get();
+
+        return response()->json($jobs);
+    }
+
+    // DÃ©tail d'une offre
+    public function show($id)
+    {
+        $job = JobOffer::with('recruiter.recruiterProfile')->findOrFail($id);
+        return response()->json($job);
+    }
+
+    // CrÃ©er une offre (recruteur)
+    public function store(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'title' => 'required|string',
+            'description' => 'required|string',
+            'location' => 'required|string',
+            'contract_type' => 'required|in:CDI,CDD,stage,freelance',
+            'sector' => 'nullable|string',
+            'profession' => 'nullable|string',
+            'duration' => 'nullable|string',
+            'salary' => 'nullable|string',
+            'salary_min' => 'nullable|string',
+            'salary_max' => 'nullable|string',
+            'experience_level' => 'nullable|string',
+            'education_level' => 'nullable|string',
+            'positions_count' => 'nullable|integer|min:1',
+            'deadline' => 'nullable|date',
+            'tags' => 'nullable|string',
+            'benefits' => 'nullable|string',
+            'is_remote' => 'boolean',
+            'is_urgent' => 'boolean',
+            'contact_email' => 'required|email',
+            'contact_phone' => 'nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        // Construction du salaire si fourchette fournie
+        $salaryValue = $request->salary;
+        if ($request->salary_min && $request->salary_max) {
+            $salaryValue = $request->salary_min . ' - ' . $request->salary_max . ' Ar';
+        } elseif ($request->salary_min) {
+            $salaryValue = $request->salary_min . ' Ar';
+        }
+
+        $job = JobOffer::create([
+            'recruiter_id' => $request->user()->id,
+            'title' => $request->title,
+            'description' => $request->description,
+            'location' => $request->location,
+            'contract_type' => $request->contract_type,
+            'sector' => $request->sector,
+            'profession' => $request->profession,
+            'duration' => $request->duration,
+            'salary' => $salaryValue,
+            'salary_min' => $request->salary_min,
+            'salary_max' => $request->salary_max,
+            'experience_level' => $request->experience_level,
+            'education_level' => $request->education_level,
+            'positions_count' => $request->positions_count ?? 1,
+            'deadline' => $request->deadline,
+            'tags' => $request->tags,
+            'benefits' => $request->benefits,
+            'is_remote' => $request->is_remote ?? false,
+            'is_urgent' => $request->is_urgent ?? false,
+            'contact_email' => $request->contact_email,
+            'contact_phone' => $request->contact_phone,
+            'status' => 'pending', // En attente de validation admin
+        ]);
+
+        return response()->json($job, 201);
+    }
+
+    // Modifier une offre
+    public function update(Request $request, $id)
+    {
+        $job = JobOffer::findOrFail($id);
+
+        if ($job->recruiter_id !== $request->user()->id && $request->user()->role !== 'admin') {
+            return response()->json(['message' => 'Non autorisÃ©'], 403);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'title' => 'sometimes|string',
+            'description' => 'sometimes|string',
+            'location' => 'sometimes|string',
+            'contract_type' => 'sometimes|in:CDI,CDD,stage,freelance',
+            'sector' => 'nullable|string',
+            'profession' => 'nullable|string',
+            'duration' => 'nullable|string',
+            'salary' => 'nullable|string',
+            'salary_min' => 'nullable|string',
+            'salary_max' => 'nullable|string',
+            'experience_level' => 'nullable|string',
+            'education_level' => 'nullable|string',
+            'positions_count' => 'nullable|integer|min:1',
+            'deadline' => 'nullable|date',
+            'tags' => 'nullable|string',
+            'benefits' => 'nullable|string',
+            'is_remote' => 'boolean',
+            'is_urgent' => 'boolean',
+            'contact_email' => 'sometimes|email',
+            'contact_phone' => 'nullable|string',
+            'status' => 'sometimes|in:pending,active,expired,rejected',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $job->update($request->all());
+
+        return response()->json($job);
+    }
+
+    // Supprimer une offre
+    public function destroy(Request $request, $id)
+    {
+        $job = JobOffer::findOrFail($id);
+
+        if ($job->recruiter_id !== $request->user()->id && $request->user()->role !== 'admin') {
+            return response()->json(['message' => 'Non autorisÃ©'], 403);
+        }
+
+        $job->delete();
+
+        return response()->json(['message' => 'Offre supprimÃ©e avec succÃ¨s']);
+    }
+
+    // Mes offres (recruteur connectÃ©)
+    public function myJobs(Request $request)
+    {
+        $jobs = JobOffer::where('recruiter_id', $request->user()->id)->latest()->get();
+        return response()->json($jobs);
+    }
+
+    // Liste des offres en attente de validation (admin uniquement)
+    public function pendingJobs(Request $request)
+    {
+        if ($request->user()->role !== 'admin') {
+            return response()->json(['message' => 'Non autorisÃ©'], 403);
+        }
+
+        $jobs = JobOffer::where('status', 'pending')
+            ->with('recruiter.recruiterProfile')
+            ->latest()
+            ->get();
+
+        return response()->json($jobs);
+    }
+
+    // Approuver une offre (admin uniquement)
+    public function approve(Request $request, $id)
+    {
+        if ($request->user()->role !== 'admin') {
+            return response()->json(['message' => 'Non autorisÃ©. Seul un administrateur peut approuver les offres.'], 403);
+        }
+
+        $job = JobOffer::findOrFail($id);
+
+        if ($job->status === 'active') {
+            return response()->json(['message' => 'Cette offre est dÃ©jÃ  active.'], 400);
+        }
+
+        $job->update([
+            'status' => 'active',
+            'approved_at' => now(),
+            'approved_by' => $request->user()->id,
+            'rejected_at' => null,
+            'rejected_by' => null,
+            'rejection_reason' => null,
+        ]);
+
+        return response()->json([
+            'message' => 'Offre approuvÃ©e avec succÃ¨s',
+            'job' => $job
+        ]);
+    }
+
+    // Refuser une offre (admin uniquement)
+    public function reject(Request $request, $id)
+    {
+        if ($request->user()->role !== 'admin') {
+            return response()->json(['message' => 'Non autorisÃ©. Seul un administrateur peut refuser les offres.'], 403);
+        }
+
+        $job = JobOffer::findOrFail($id);
+
+        $validator = Validator::make($request->all(), [
+            'rejection_reason' => 'nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $job->update([
+            'status' => 'rejected',
+            'rejected_at' => now(),
+            'rejected_by' => $request->user()->id,
+            'rejection_reason' => $request->rejection_reason,
+            'approved_at' => null,
+            'approved_by' => null,
+        ]);
+
+        return response()->json([
+            'message' => 'Offre refusÃ©e',
+            'job' => $job
+        ]);
+    }
+
+    // Forcer l'expiration manuelle des offres (admin uniquement)
+    public function forceExpire(Request $request)
+    {
+        if ($request->user()->role !== 'admin') {
+            return response()->json(['message' => 'Non autorisÃ©'], 403);
+        }
+
+        $expiredCount = JobOffer::where('status', 'active')
+            ->where('deadline', '<', now())
+            ->update(['status' => 'expired']);
+
+        return response()->json([
+            'message' => "{$expiredCount} offre(s) expirÃ©e(s) avec succÃ¨s",
+            'expired_count' => $expiredCount
+        ]);
+    }
+}
+
+
+================================================================================
+FICHIER: RecruiterProfileController.php
+================================================================================
+<?php
+
+namespace App\Http\Controllers\API;
+
+use App\Http\Controllers\Controller;
+use App\Models\RecruiterProfile;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Storage;
+
+class RecruiterProfileController extends Controller
+{
+    // Mon profil recruteur
+    public function myProfile(Request $request)
+    {
+        $profile = RecruiterProfile::where('user_id', $request->user()->id)->firstOrFail();
+        return response()->json($profile);
+    }
+
+    // Mettre Ã  jour mon profil
+    public function update(Request $request)
+    {
+        $profile = RecruiterProfile::where('user_id', $request->user()->id)->firstOrFail();
+        $user = $request->user();
+
+        $validator = Validator::make($request->all(), [
+            'organization' => 'sometimes|string',
+            'sector' => 'sometimes|string',
+            'phone' => 'sometimes|string',
+            'address' => 'sometimes|string',
+            'website' => 'nullable|url',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $profile->update($request->all());
+
+        // Mettre Ã  jour le nom de l'utilisateur avec le nom de l'organisation
+        if ($request->has('organization') && !empty($request->organization)) {
+            $user->name = $request->organization;
+            $user->save();
+        }
+
+        return response()->json($profile);
+    }
+
+    // Upload du logo de l'entreprise
+    public function uploadLogo(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'logo' => 'required|file|mimes:jpeg,jpg,png,gif,webp|max:2048',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $profile = RecruiterProfile::where('user_id', $request->user()->id)->firstOrFail();
+
+        if ($profile->logo_path && Storage::disk('public')->exists($profile->logo_path)) {
+            Storage::disk('public')->delete($profile->logo_path);
+        }
+
+        $path = $request->file('logo')->store('recruiter-logos', 'public');
+        $profile->update(['logo_path' => $path]);
+
+        return response()->json([
+            'message' => 'Logo mis Ã  jour avec succÃ¨s',
+            'logo_path' => $path
+        ]);
+    }
+}
+
+
+================================================================================
+FICHIER: SavedJobController.php
+================================================================================
+<?php
+
+namespace App\Http\Controllers\API;
+
+use App\Http\Controllers\Controller;
+use App\Models\SavedJob;
+use App\Models\JobOffer;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class SavedJobController extends Controller
+{
+    // Liste des offres sauvegardÃ©es
+    public function index()
+    {
+        $savedJobs = SavedJob::where('user_id', Auth::id())
+            ->with('jobOffer.recruiter.recruiterProfile')
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        $formatted = $savedJobs->map(function ($saved) {
+            $job = $saved->jobOffer;
+            return [
+                'id' => $saved->id,
+                'job_id' => $job->id,
+                'job_title' => $job->title,
+                'company_name' => $job->recruiter->recruiterProfile->organization ?? $job->recruiter->name,
+                'location' => $job->location,
+                'contract_type' => $job->contract_type,
+                'salary_min' => $job->salary_min,
+                'salary_max' => $job->salary_max,
+                'saved_at' => $saved->created_at,
+                'deadline' => $job->deadline,
+                'is_urgent' => $job->is_urgent,
+                'is_remote' => $job->is_remote,
+            ];
+        });
+
+        return response()->json($formatted);
+    }
+
+    // Ajouter une offre aux favoris
+    public function store(Request $request, $id)
+    {
+        $jobOffer = JobOffer::findOrFail($id);
+
+        $existing = SavedJob::where('user_id', Auth::id())
+            ->where('job_offer_id', $id)
+            ->first();
+
+        if ($existing) {
+            return response()->json(['message' => 'DÃ©jÃ  dans les favoris'], 409);
+        }
+
+        $saved = SavedJob::create([
+            'user_id' => Auth::id(),
+            'job_offer_id' => $id,
+        ]);
+
+        return response()->json($saved, 201);
+    }
+
+    // Supprimer une offre des favoris
+    public function destroy($id)
+    {
+        $saved = SavedJob::where('user_id', Auth::id())
+            ->where('id', $id)
+            ->firstOrFail();
+
+        $saved->delete();
+
+        return response()->json(['message' => 'Offre retirÃ©e des favoris']);
+    }
+}
+
+
+================================================================================
+FICHIER: Admin\AdminMessageController.php
+================================================================================
+<?php
+
+namespace App\Http\Controllers\API\Admin;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+
+class AdminMessageController extends Controller
+{
+    //
+}
+
+
+================================================================================
+FICHIER: Admin\AdminUserController.php
+================================================================================
+<?php
+
+namespace App\Http\Controllers\API\Admin;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+
+class AdminUserController extends Controller
+{
+    //
+}
+
+

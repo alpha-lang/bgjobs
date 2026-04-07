@@ -1,0 +1,923 @@
+{
+    "info": {
+        "name": "Bongolava Jobs API",
+        "description": "API de la plateforme d'emploi pour la région de Bongolava",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+        "version": "1.0.0"
+    },
+    "item": [
+        {
+            "name": "Authentification",
+            "item": [
+                {
+                    "name": "Inscription Candidat",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"candidat@example.com\",\n    \"password\": \"password123\",\n    \"first_name\": \"Jean\",\n    \"last_name\": \"Razafy\",\n    \"age\": 25,\n    \"location\": \"Tsiroanomandidy\",\n    \"phone\": \"0341234567\",\n    \"job_target\": \"Développeur Web\",\n    \"skills\": \"PHP, Laravel, JavaScript\",\n    \"experiences\": \"2 ans en développement web\",\n    \"educations\": \"Licence en Informatique\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/register/candidate",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "register",
+                                "candidate"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Inscription Recruteur",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"recruteur@entreprise.com\",\n    \"password\": \"password123\",\n    \"organization\": \"Entreprise ABC\",\n    \"sector\": \"Technologie\",\n    \"phone\": \"0341234567\",\n    \"address\": \"Antananarivo\",\n    \"website\": \"https://entreprise.com\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/register/recruiter",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "register",
+                                "recruiter"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Connexion",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"candidat@example.com\",\n    \"password\": \"password123\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/login",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "login"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Déconnexion",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/logout",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "logout"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Mon profil",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/me",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "me"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Offres d'emploi",
+            "item": [
+                {
+                    "name": "Liste des offres",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{base_url}}/api/jobs?keyword=laravel&location=Tsiroanomandidy&contract_type=CDI&is_remote=1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "jobs"
+                            ],
+                            "query": [
+                                {
+                                    "key": "keyword",
+                                    "value": "laravel",
+                                    "description": "Mot-clé"
+                                },
+                                {
+                                    "key": "location",
+                                    "value": "Tsiroanomandidy",
+                                    "description": "Localisation"
+                                },
+                                {
+                                    "key": "contract_type",
+                                    "value": "CDI",
+                                    "description": "CDI, CDD, stage, freelance"
+                                },
+                                {
+                                    "key": "sector",
+                                    "value": "Technologie",
+                                    "description": "Secteur"
+                                },
+                                {
+                                    "key": "profession",
+                                    "value": "Développeur",
+                                    "description": "Métier"
+                                },
+                                {
+                                    "key": "experience_level",
+                                    "value": "Junior",
+                                    "description": "Niveau"
+                                },
+                                {
+                                    "key": "is_remote",
+                                    "value": "1",
+                                    "description": "Télétravail (0/1)"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Détail d'une offre",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{base_url}}/api/jobs/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "jobs",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Créer une offre (Recruteur)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"title\": \"Développeur Laravel\",\n    \"description\": \"Nous recherchons un développeur PHP Laravel...\",\n    \"location\": \"Tsiroanomandidy\",\n    \"contract_type\": \"CDI\",\n    \"sector\": \"Technologie\",\n    \"profession\": \"Développeur\",\n    \"duration\": \"Permanent\",\n    \"salary_min\": \"500000\",\n    \"salary_max\": \"800000\",\n    \"experience_level\": \"Junior\",\n    \"education_level\": \"Bac+2\",\n    \"positions_count\": 2,\n    \"deadline\": \"2026-12-31\",\n    \"tags\": \"PHP,Laravel,MySQL\",\n    \"benefits\": \"Tickets restaurant, formation\",\n    \"is_remote\": true,\n    \"is_urgent\": false,\n    \"contact_email\": \"rh@entreprise.com\",\n    \"contact_phone\": \"0341234567\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/jobs",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "jobs"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Modifier une offre",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"title\": \"Développeur Laravel Senior\",\n    \"salary_max\": \"1000000\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/jobs/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "jobs",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Supprimer une offre",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/jobs/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "jobs",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Mes offres (Recruteur)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/my-jobs",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "my-jobs"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Administration Offres (Admin)",
+            "item": [
+                {
+                    "name": "Offres en attente",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{admin_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/admin/jobs/pending",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "admin",
+                                "jobs",
+                                "pending"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Approuver une offre",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{admin_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/admin/jobs/1/approve",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "admin",
+                                "jobs",
+                                "1",
+                                "approve"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Refuser une offre",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{admin_token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"rejection_reason\": \"Description insuffisante\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/admin/jobs/1/reject",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "admin",
+                                "jobs",
+                                "1",
+                                "reject"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Forcer expiration des offres",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{admin_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/admin/jobs/force-expire",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "admin",
+                                "jobs",
+                                "force-expire"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Candidats",
+            "item": [
+                {
+                    "name": "Annuaire candidats",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{base_url}}/api/candidates?keyword=Jean&location=Tsiroanomandidy&job_target=Developpeur&experience_level=Junior",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "candidates"
+                            ],
+                            "query": [
+                                {
+                                    "key": "keyword",
+                                    "value": "Jean"
+                                },
+                                {
+                                    "key": "location",
+                                    "value": "Tsiroanomandidy"
+                                },
+                                {
+                                    "key": "job_target",
+                                    "value": "Developpeur"
+                                },
+                                {
+                                    "key": "experience_level",
+                                    "value": "Junior"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Détail candidat",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{base_url}}/api/candidates/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "candidates",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Mon profil candidat",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/my-candidate-profile",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "my-candidate-profile"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Modifier mon profil candidat",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"first_name\": \"Jean\",\n    \"last_name\": \"Rakoto\",\n    \"age\": 26,\n    \"location\": \"Antananarivo\",\n    \"skills\": \"PHP, Laravel, Vue.js\",\n    \"phone\": \"0347654321\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/my-candidate-profile",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "my-candidate-profile"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Upload photo profil",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "photo",
+                                    "type": "file",
+                                    "src": "/chemin/vers/photo.jpg"
+                                }
+                            ]
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/candidate/upload-photo",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "candidate",
+                                "upload-photo"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Upload CV (PDF)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "cv",
+                                    "type": "file",
+                                    "src": "/chemin/vers/cv.pdf"
+                                }
+                            ]
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/candidate/upload-cv",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "candidate",
+                                "upload-cv"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Télécharger mon CV",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/candidate/download-cv",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "candidate",
+                                "download-cv"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Supprimer mon CV",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/candidate/delete-cv",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "candidate",
+                                "delete-cv"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Recruteurs",
+            "item": [
+                {
+                    "name": "Mon profil recruteur",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{recruiter_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/my-recruiter-profile",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "my-recruiter-profile"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Modifier profil recruteur",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{recruiter_token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"organization\": \"Entreprise XYZ\",\n    \"sector\": \"Informatique\",\n    \"phone\": \"0341234567\",\n    \"address\": \"Tsiroanomandidy\",\n    \"website\": \"https://xyz.com\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/my-recruiter-profile",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "my-recruiter-profile"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Upload logo",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{recruiter_token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "logo",
+                                    "type": "file",
+                                    "src": "/chemin/vers/logo.png"
+                                }
+                            ]
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/recruiter/upload-logo",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "recruiter",
+                                "upload-logo"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Événements",
+            "item": [
+                {
+                    "name": "Liste des événements",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{base_url}}/api/events?type=formation",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "events"
+                            ],
+                            "query": [
+                                {
+                                    "key": "type",
+                                    "value": "formation",
+                                    "description": "salon, formation, atelier, forum"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Détail événement",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{base_url}}/api/events/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "events",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Inscription à un événement",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Jean Razafy\",\n    \"email\": \"jean@example.com\",\n    \"phone\": \"0341234567\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/events/1/register",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "events",
+                                "1",
+                                "register"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Créer événement (Admin)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{admin_token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"title\": \"Salon de l'emploi Bongolava\",\n    \"description\": \"Rencontrez les recruteurs de la région\",\n    \"location\": \"Tsiroanomandidy\",\n    \"date\": \"2026-06-15\",\n    \"time\": \"09:00\",\n    \"type\": \"salon\",\n    \"organizer\": \"Bongolava Jobs\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/events",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "events"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Contact",
+            "item": [
+                {
+                    "name": "Envoyer message",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Jean Razafy\",\n    \"email\": \"jean@example.com\",\n    \"message\": \"Je souhaite plus d'informations sur la plateforme\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/contact",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "contact"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Liste messages (Admin)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{admin_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/contacts",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "contacts"
+                            ]
+                        }
+                    }
+                }
+            ]
+        }
+    ],
+    "variable": [
+        {
+            "key": "base_url",
+            "value": "http://localhost:8000",
+            "type": "string"
+        },
+        {
+            "key": "token",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "admin_token",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "recruiter_token",
+            "value": "",
+            "type": "string"
+        }
+    ]
+}

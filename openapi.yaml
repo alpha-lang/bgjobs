@@ -1,0 +1,1049 @@
+openapi: 3.0.0
+info:
+  title: Bongolava Jobs API
+  description: Plateforme d'emploi pour la région de Bongolava à Madagascar
+  version: 1.0.0
+  contact:
+    name: Bongolava Jobs
+    url: https://bongolava-jobs.mg
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:8000/api
+    description: Serveur de développement
+  - url: https://api.bongolava-jobs.mg/api
+    description: Serveur de production
+
+tags:
+  - name: Authentification
+  - name: Offres d'emploi
+  - name: Administration
+  - name: Candidats
+  - name: Recruteurs
+  - name: Événements
+  - name: Contact
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        role:
+          type: string
+          enum: [candidate, recruiter, admin]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CandidateProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        first_name:
+          type: string
+        last_name:
+          type: string
+        age:
+          type: integer
+          minimum: 16
+          maximum: 100
+        gender:
+          type: string
+          enum: [male, female]
+        location:
+          type: string
+        address:
+          type: string
+        job_target:
+          type: string
+        skills:
+          type: string
+        experiences:
+          type: string
+        educations:
+          type: string
+        certifications:
+          type: string
+        languages:
+          type: string
+        experience_level:
+          type: string
+        portfolio:
+          type: string
+          format: uri
+        linkedin:
+          type: string
+          format: uri
+        github:
+          type: string
+          format: uri
+        cv_path:
+          type: string
+        photo_path:
+          type: string
+
+    JobOffer:
+      type: object
+      properties:
+        id:
+          type: integer
+        recruiter_id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        location:
+          type: string
+        contract_type:
+          type: string
+          enum: [CDI, CDD, stage, freelance]
+        sector:
+          type: string
+        profession:
+          type: string
+        duration:
+          type: string
+        salary:
+          type: string
+        salary_min:
+          type: string
+        salary_max:
+          type: string
+        experience_level:
+          type: string
+        education_level:
+          type: string
+        positions_count:
+          type: integer
+          default: 1
+        deadline:
+          type: string
+          format: date
+        tags:
+          type: string
+        benefits:
+          type: string
+        is_remote:
+          type: boolean
+          default: false
+        is_urgent:
+          type: boolean
+          default: false
+        contact_email:
+          type: string
+          format: email
+        contact_phone:
+          type: string
+        status:
+          type: string
+          enum: [pending, active, expired, rejected]
+          default: pending
+
+    Event:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        location:
+          type: string
+        date:
+          type: string
+          format: date
+        time:
+          type: string
+        type:
+          type: string
+          enum: [salon, formation, atelier, forum]
+        organizer:
+          type: string
+        created_by:
+          type: integer
+
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    LoginResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        profile:
+          oneOf:
+            - $ref: '#/components/schemas/CandidateProfile'
+            - $ref: '#/components/schemas/RecruiterProfile'
+        token:
+          type: string
+        role:
+          type: string
+
+    ErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+
+    RecruiterProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        organization:
+          type: string
+        sector:
+          type: string
+        logo_path:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        website:
+          type: string
+          format: uri
+
+    ContactMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        message:
+          type: string
+        is_read:
+          type: boolean
+          default: false
+
+    EventRegistration:
+      type: object
+      properties:
+        id:
+          type: integer
+        event_id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ==================== AUTHENTIFICATION ====================
+  /register/candidate:
+    post:
+      tags: [Authentification]
+      summary: Inscription candidat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+                - first_name
+                - last_name
+                - age
+                - location
+                - job_target
+                - skills
+                - experiences
+                - educations
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 6
+                first_name:
+                  type: string
+                last_name:
+                  type: string
+                age:
+                  type: integer
+                  minimum: 16
+                  maximum: 100
+                location:
+                  type: string
+                phone:
+                  type: string
+                job_target:
+                  type: string
+                skills:
+                  type: string
+                experiences:
+                  type: string
+                educations:
+                  type: string
+      responses:
+        201:
+          description: Inscription réussie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        422:
+          description: Erreur de validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /register/recruiter:
+    post:
+      tags: [Authentification]
+      summary: Inscription recruteur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+                - organization
+                - sector
+                - phone
+                - address
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 6
+                organization:
+                  type: string
+                sector:
+                  type: string
+                phone:
+                  type: string
+                address:
+                  type: string
+                website:
+                  type: string
+                  format: uri
+      responses:
+        201:
+          description: Inscription réussie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        422:
+          description: Erreur de validation
+
+  /login:
+    post:
+      tags: [Authentification]
+      summary: Connexion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        200:
+          description: Connexion réussie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        401:
+          description: Email ou mot de passe incorrect
+
+  /logout:
+    post:
+      tags: [Authentification]
+      summary: Déconnexion
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: Déconnecté avec succès
+
+  /me:
+    get:
+      tags: [Authentification]
+      summary: Informations utilisateur connecté
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+
+  # ==================== OFFRES D'EMPLOI ====================
+  /jobs:
+    get:
+      tags: [Offres d'emploi]
+      summary: Liste des offres actives
+      parameters:
+        - name: keyword
+          in: query
+          schema:
+            type: string
+          description: Mot-clé (titre, description, tags)
+        - name: location
+          in: query
+          schema:
+            type: string
+          description: Localisation
+        - name: contract_type
+          in: query
+          schema:
+            type: string
+            enum: [CDI, CDD, stage, freelance]
+        - name: sector
+          in: query
+          schema:
+            type: string
+          description: Secteur d'activité
+        - name: profession
+          in: query
+          schema:
+            type: string
+          description: Métier
+        - name: experience_level
+          in: query
+          schema:
+            type: string
+        - name: is_remote
+          in: query
+          schema:
+            type: boolean
+      responses:
+        200:
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JobOffer'
+
+    post:
+      tags: [Offres d'emploi]
+      summary: Créer une offre (Recruteur)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+                - description
+                - location
+                - contract_type
+                - contact_email
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                location:
+                  type: string
+                contract_type:
+                  type: string
+                  enum: [CDI, CDD, stage, freelance]
+                sector:
+                  type: string
+                profession:
+                  type: string
+                duration:
+                  type: string
+                salary_min:
+                  type: string
+                salary_max:
+                  type: string
+                experience_level:
+                  type: string
+                education_level:
+                  type: string
+                positions_count:
+                  type: integer
+                  default: 1
+                deadline:
+                  type: string
+                  format: date
+                tags:
+                  type: string
+                benefits:
+                  type: string
+                is_remote:
+                  type: boolean
+                is_urgent:
+                  type: boolean
+                contact_email:
+                  type: string
+                  format: email
+                contact_phone:
+                  type: string
+      responses:
+        201:
+          description: Offre créée (en attente de validation)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOffer'
+        422:
+          description: Erreur de validation
+
+  /jobs/{id}:
+    get:
+      tags: [Offres d'emploi]
+      summary: Détail d'une offre
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        200:
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOffer'
+        404:
+          description: Offre non trouvée
+
+    put:
+      tags: [Offres d'emploi]
+      summary: Modifier une offre
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        200:
+          description: Offre modifiée
+        403:
+          description: Non autorisé
+        404:
+          description: Offre non trouvée
+
+    delete:
+      tags: [Offres d'emploi]
+      summary: Supprimer une offre
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        200:
+          description: Offre supprimée
+        403:
+          description: Non autorisé
+
+  /my-jobs:
+    get:
+      tags: [Offres d'emploi]
+      summary: Mes offres (Recruteur)
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JobOffer'
+
+  # ==================== ADMINISTRATION ====================
+  /admin/jobs/pending:
+    get:
+      tags: [Administration]
+      summary: Offres en attente de validation
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JobOffer'
+        403:
+          description: Non autorisé (admin uniquement)
+
+  /admin/jobs/{id}/approve:
+    post:
+      tags: [Administration]
+      summary: Approuver une offre
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        200:
+          description: Offre approuvée
+        403:
+          description: Non autorisé
+
+  /admin/jobs/{id}/reject:
+    post:
+      tags: [Administration]
+      summary: Refuser une offre
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rejection_reason:
+                  type: string
+      responses:
+        200:
+          description: Offre refusée
+
+  /admin/jobs/force-expire:
+    post:
+      tags: [Administration]
+      summary: Forcer l'expiration des offres
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: Expiration forcée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  expired_count:
+                    type: integer
+
+  # ==================== CANDIDATS ====================
+  /candidates:
+    get:
+      tags: [Candidats]
+      summary: Annuaire des candidats
+      parameters:
+        - name: keyword
+          in: query
+          schema:
+            type: string
+        - name: location
+          in: query
+          schema:
+            type: string
+        - name: job_target
+          in: query
+          schema:
+            type: string
+        - name: experience_level
+          in: query
+          schema:
+            type: string
+      responses:
+        200:
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CandidateProfile'
+
+  /candidates/{id}:
+    get:
+      tags: [Candidats]
+      summary: Détail d'un candidat
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        200:
+          description: Succès
+
+  /my-candidate-profile:
+    get:
+      tags: [Candidats]
+      summary: Mon profil candidat
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateProfile'
+
+    put:
+      tags: [Candidats]
+      summary: Modifier mon profil candidat
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        200:
+          description: Profil mis à jour
+
+  /candidate/upload-photo:
+    post:
+      tags: [Candidats]
+      summary: Upload photo de profil
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                photo:
+                  type: string
+                  format: binary
+      responses:
+        200:
+          description: Photo mise à jour
+
+  /candidate/upload-cv:
+    post:
+      tags: [Candidats]
+      summary: Upload CV (PDF)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                cv:
+                  type: string
+                  format: binary
+      responses:
+        200:
+          description: CV mis à jour
+
+  /candidate/download-cv:
+    get:
+      tags: [Candidats]
+      summary: Obtenir l'URL du CV
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cv_url:
+                    type: string
+                  cv_exists:
+                    type: boolean
+
+  /candidate/delete-cv:
+    delete:
+      tags: [Candidats]
+      summary: Supprimer le CV
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: CV supprimé
+
+  # ==================== RECRUTEURS ====================
+  /my-recruiter-profile:
+    get:
+      tags: [Recruteurs]
+      summary: Mon profil recruteur
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecruiterProfile'
+
+    put:
+      tags: [Recruteurs]
+      summary: Modifier mon profil recruteur
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        200:
+          description: Profil mis à jour
+
+  /recruiter/upload-logo:
+    post:
+      tags: [Recruteurs]
+      summary: Upload logo entreprise
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                logo:
+                  type: string
+                  format: binary
+      responses:
+        200:
+          description: Logo mis à jour
+
+  # ==================== ÉVÉNEMENTS ====================
+  /events:
+    get:
+      tags: [Événements]
+      summary: Liste des événements
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [salon, formation, atelier, forum]
+      responses:
+        200:
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Event'
+
+    post:
+      tags: [Événements]
+      summary: Créer un événement (Admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+      responses:
+        201:
+          description: Événement créé
+        403:
+          description: Non autorisé
+
+  /events/{id}:
+    get:
+      tags: [Événements]
+      summary: Détail d'un événement
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        200:
+          description: Succès
+
+    put:
+      tags: [Événements]
+      summary: Modifier un événement (Admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        200:
+          description: Événement modifié
+
+    delete:
+      tags: [Événements]
+      summary: Supprimer un événement (Admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        200:
+          description: Événement supprimé
+
+  /events/{id}/register:
+    post:
+      tags: [Événements]
+      summary: Inscription à un événement
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventRegistration'
+      responses:
+        201:
+          description: Inscription réussie
+
+  # ==================== CONTACT ====================
+  /contact:
+    post:
+      tags: [Contact]
+      summary: Envoyer un message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - email
+                - message
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                message:
+                  type: string
+      responses:
+        201:
+          description: Message envoyé
+
+  /contacts:
+    get:
+      tags: [Contact]
+      summary: Liste des messages (Admin)
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ContactMessage'
+        403:
+          description: Non autorisé
